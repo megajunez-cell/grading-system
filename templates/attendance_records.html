@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Attendance Records{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-header">
+    <h1>📂 Attendance Records</h1>
+    <div style="display:flex;gap:8px;">
+      <a href="/attendance" class="btn btn-primary">📋 Take Attendance</a>
+      <a href="/export_attendance?class_id={{ selected_class }}&date={{ selected_date }}&session={{ selected_sess }}" class="btn btn-success">⬇️ Export</a>
+    </div>
+  </div>
+  <div class="card">
+    <form method="GET" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+      <div class="form-group">
+        <label>Class</label>
+        <select name="class_id">
+          <option value="">All Classes</option>
+          {% for c in classes %}<option value="{{ c[0] }}" {% if selected_class==c[0]|string %}selected{% endif %}>{{ c[1] }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" name="date" value="{{ selected_date }}">
+      </div>
+      <div class="form-group">
+        <label>Session</label>
+        <select name="session">
+          <option value="">All</option>
+          <option value="AM" {% if selected_sess=='AM' %}selected{% endif %}>AM</option>
+          <option value="PM" {% if selected_sess=='PM' %}selected{% endif %}>PM</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">🔍 Filter</button>
+      <a href="/attendance_records" class="btn btn-secondary">Reset</a>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Records ({{ records|length }})</h2>
+    {% if records %}
+    <table>
+      <thead><tr><th>Date</th><th>Session</th><th>Class</th><th>Student</th><th>Status</th><th>Remarks</th></tr></thead>
+      <tbody>
+      {% for r in records %}
+      <tr>
+        <td>{{ r[0] }}</td>
+        <td><span class="badge" style="background:{{ '#cce5ff' if r[6]=='AM' else '#fff3cd' }};color:#333;">{{ r[6] }}</span></td>
+        <td>{{ r[5] }}</td>
+        <td>{{ r[1] }}, {{ r[2] }}</td>
+        <td><span class="badge badge-{{ r[3]|lower }}">{{ r[3] }}</span></td>
+        <td style="color:#666;font-size:.85rem;">{{ r[4] or '' }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p style="color:#aaa;">No records found.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

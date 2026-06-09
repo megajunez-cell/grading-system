@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+{% block title %}Class Record{% endblock %}
+{% block content %}
+<div class="page" style="max-width:100%;padding:0 16px;">
+  <div class="page-header">
+    <h1>📋 Class Record</h1>
+    {% if sel_class and sel_sub %}
+    <div style="display:flex;gap:8px;">
+      <a href="/export_class_record?class_id={{ sel_class }}&subject={{ sel_sub }}&period={{ sel_period }}" class="btn btn-success">⬇️ Export Excel</a>
+      <a href="/grade_settings?class_id={{ sel_class }}&subject={{ sel_sub }}&period={{ sel_period }}" class="btn btn-warning">⚙️ Set %</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Filter bar -->
+  <div class="card">
+    <form method="GET" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+      <div class="form-group">
+        <label>Class / Section</label>
+        <select name="class_id" onchange="this.form.submit()">
+          <option value="">-- Select Class --</option>
+          {% for c in classes %}<option value="{{ c[0] }}" {% if sel_class==c[0]|string %}selected{% endif %}>{{ c[1] }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Subject</label>
+        <select name="subject" onchange="this.form.submit()">
+          <option value="">-- Subject --</option>
+          {% for s in subjects %}<option value="{{ s }}" {% if sel_sub==s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Grading Period</label>
+        <select name="period" onchange="this.form.submit()">
+          {% for p in ['1st Quarter','2nd Quarter','3rd Quarter','4th Quarter'] %}
+          <option value="{{ p }}" {% if sel_period==p %}selected{% endif %}>{{ p }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Sort By</label>
+        <select name="sort" onchange="this.form.submit()" style="width:130px;">
+          <option value="lastname" {% if cr_sort=='lastname' %}selected{% endif %}>Name (A–Z)</option>
+          <option value="gender"   {% if cr_sort=='gender'   %}selected{% endif %}>Gender</option>
+        </select>
+      </div>
+    </form>
+  </div>
+
+  {% if sel_class and sel_sub %}
+  <!-- Percentage info bar -->
+  <div style="background:#eaf4fb;border:1px solid #aed6f1;border-radius:8px;padding:10px 16px;margin-bottom:16px;font-size:.88rem;display:flex;gap:24px;flex-wrap:wrap;">
+    <span>📝 <strong>Written Works (WW): {{ settings.ww_pct if settings else 30 }}%</strong></span>
+    <span>🎤 <strong>Performance Task (PT): {{ settings.pt_pct if settings else 50 }}%</strong></span>
+    <span>📄 <strong>Quarterly Exam: {{ settings.exam_pct if settings else 20 }}%</strong></span>
+    <a href="/grade_settings?class_id={{ sel_class }}&subject={{ sel_sub }}&period={{ sel_period }}" style="color:#1a5276;">✏️ Change</a>
+  </div>
+
+  <!-- Add items row -->
+  <div class="card">
+    <h2>Add Quiz / Activity / Exam</h2>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      {% for cat, label, color in [('WW','📝 Written Work','#1a5276'),('PT','🎤 Oral / Performance','#27ae60'),('Exam','📄 Exam','#8e44ad')] %}
+      <form method="POST" action="/class_record/add_item" style="display:flex;gap:6px;align-items:flex-end;background:#f8f9fa;padding:10px;border-radius:8px;border-left:4px solid {{ color }};">
+        <input type="hidden" name="class_id" value="{{ sel_class }}">
+        <input type="hidden" name="subject"  value="{{ sel_sub }}">
+        <input type="hidden" name="period"   value="{{ sel_period }}">
+        <input type="hidden" name="category" value="{{ cat }}">
+        <div class="form-group">
+          <label style="color:{{ color }};font-weight:700;">{{ label }}</label>
+          <input type="text" name="title" placeholder="e.g. Quiz 1" style="width:110px;">
+        </div>
+        <div class="form-group">
+          <label>Items</label>
+          <input type="number" name="total_items" value="10" min="1" max="999" style="width:70px;">
+        </div>
+        <button type="submit" class="btn btn-sm" style="background:{{ color }};color:white;">➕ Add</button>
+      </form>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if students %}
+  <!-- Score entry table -->
+  <form method="POST" action="/class_record/save_scores">
+    <input type="hidden" name="class_id" value="{{ sel_class }}">
+    <input type="hidden" name="subject"  value="{{ sel_sub }}">
+    <input type="hidden" name="period"   value="{{ sel_period }}">
+
+    <div style="overflow-x:auto;">
+    <table id="classRecordTable" style="min-width:900px;font-size:.82rem;">
+      <thead>
+        <!-- Row 1: category headers -->
+        <tr>
+          <th rowspan="3" style="min-width:30px;">#</th>
+          <th rowspan="3" style="min-width:180px;text-align:left;">Student Name</th>
+          {% for cat, label, bg in [('WW','📝 Written Works','#1a5276'),('PT','🎤 Performance Task','#27ae60'),('Exam','📄 Quarterly Exam','#8e44ad')] %}
+            {% set items = quiz_items.get(cat,[]) %}
+            {% if items %}
+            <th colspan="{{ items|length + 1 }}" style="background:{{ bg }};color:white;text-align:center;padding:6px;">
+              {{ label }} ({{ settings.ww_pct if cat=='WW' and settings else (settings.pt_pct if cat=='PT' and settings else (settings.exam_pct if settings else (30 if cat=='WW' else (50 if cat=='PT' else 20)))) }}%)
+            </th>
+            {% endif %}
+          {% endfor %}
+          <th rowspan="3" style="background:#884EA0;color:white;white-space:nowrap;">Initial<br>Grade</th>
+          <th rowspan="3" style="background:#1E8449;color:white;white-space:nowrap;">Transmuted<br>Grade</th>
+          <th rowspan="3" style="background:#1E8449;color:white;">Remarks</th>
+        </tr>
+        <!-- Row 2: item titles -->
+        <tr>
+          {% for cat, bg in [('WW','#1a5276'),('PT','#27ae60'),('Exam','#8e44ad')] %}
+            {% set items = quiz_items.get(cat,[]) %}
+            {% if items %}
+            {% for item in items %}
+            <th style="background:{{ bg }}22;color:#333;white-space:nowrap;position:relative;">
+              {{ item['title'] }}
+              <br><small style="color:#888;">{{ item['total_items'] }} items</small>
+              <div style="display:flex;gap:3px;justify-content:center;margin-top:3px;">
+                <button type="button" onclick="editItem({{ item['id'] }},'{{ item['title'] }}',{{ item['total_items'] }})"
+                        style="font-size:.7rem;padding:1px 5px;background:#f39c12;color:white;border:none;border-radius:3px;cursor:pointer;">✏️</button>
+                <a href="/class_record/delete_item/{{ item['id'] }}"
+                   onclick="return confirm('Delete {{ item['title'] }}? All scores will be lost.')"
+                   style="font-size:.7rem;padding:1px 5px;background:#e74c3c;color:white;border-radius:3px;text-decoration:none;">🗑️</a>
+              </div>
+            </th>
+            {% endfor %}
+            <th style="background:{{ bg }};color:white;font-weight:700;">Subtotal</th>
+            {% endif %}
+          {% endfor %}
+        </tr>
+        <!-- Row 3: total items -->
+        <tr>
+          {% for cat, bg in [('WW','#1a5276'),('PT','#27ae60'),('Exam','#8e44ad')] %}
+            {% set items = quiz_items.get(cat,[]) %}
+            {% if items %}
+            {% for item in items %}
+            <th style="background:{{ bg }}11;color:#555;font-size:.78rem;">/{{ item['total_items'] }}</th>
+            {% endfor %}
+            <th style="background:{{ bg }}33;"></th>
+            {% endif %}
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% set prev_g = namespace(val='') %}
+        {% for s in students %}
+        {% set sid = s['id'] %}
+        {% set g = grades_map.get(sid, {}) %}
+        {% if cr_sort=='gender' and s['gender'] != prev_g.val %}
+        <tr>
+          <td colspan="99" style="background:{{ '#dbeafe' if s['gender']=='Male' else '#fce7f3' }};padding:5px 12px;font-weight:700;font-size:.82rem;color:{{ '#1e40af' if s['gender']=='Male' else '#9d174d' }};">
+            {{ '♂ Male Students' if s['gender']=='Male' else '♀ Female Students' }}
+          </td>
+        </tr>
+        {% set prev_g.val = s['gender'] %}
+        {% endif %}
+        <tr {% if loop.index % 2 == 0 %}style="background:{% if s['gender']=='Female' %}#fff9fc{% else %}#f8f9fa{% endif %};"{% elif s['gender']=='Female' %}style="background:#fff9fc;"{% endif %}>
+          <td style="text-align:center;">{{ loop.index }}</td>
+          <td>
+            {% if s['gender']=='Male' %}<span style="color:#1e40af;font-size:.78rem;">♂</span>{% else %}<span style="color:#9d174d;font-size:.78rem;">♀</span>{% endif %}
+            <strong>{{ s['lastname'] }}</strong>, {{ s['firstname'] }}
+          </td>
+          {% for cat, bg in [('WW','#E8F8F5'),('PT','#FEF9E7'),('Exam','#FDF2F8')] %}
+            {% set items = quiz_items.get(cat,[]) %}
+            {% if items %}
+            {% for item in items %}
+            <td style="background:{{ bg }};padding:3px;">
+              <input type="number" name="score_{{ item['id'] }}_{{ sid }}"
+                     value="{{ scores.get(sid,{}).get(item['id'],'')|default('',true) }}"
+                     min="0" max="{{ item['total_items'] }}" step="0.5"
+                     style="width:52px;text-align:center;padding:3px 4px;font-size:.82rem;border:1px solid #ddd;border-radius:4px;"
+                     class="score-input" data-cat="{{ cat }}" data-sid="{{ sid }}"
+                     onchange="calcRow({{ sid }})">
+            </td>
+            {% endfor %}
+            <!-- subtotal placeholder -->
+            <td id="sub_{{ cat }}_{{ sid }}" style="text-align:center;font-weight:700;background:#ddd;font-size:.82rem;">
+              {% set cat_key = 'ww_total' if cat=='WW' else ('pt_total' if cat=='PT' else 'exam_total') %}
+              {% set val = g.get(cat_key) %}
+              {{ "%.2f"|format(val) if val is not none and val != '' else '' }}
+            </td>
+            {% endif %}
+          {% endfor %}
+          <!-- initial grade -->
+          <td id="ig_{{ sid }}" style="text-align:center;font-weight:700;">
+            {% set ig = g.get('initial_grade') %}
+            {{ "%.2f"|format(ig) if ig is not none and ig != '' else '' }}
+          </td>
+          <!-- transmuted -->
+          <td id="tg_{{ sid }}" style="text-align:center;font-weight:700;
+            {% set tg = g.get('transmuted_grade') %}
+            {% if tg %}background:{{ '#d4edda' if tg >= 75 else '#f8d7da' }};{% endif %}">
+            {{ tg if tg else '' }}
+          </td>
+          <td id="rmk_{{ sid }}" style="text-align:center;font-size:.8rem;">
+            {% set tg = g.get('transmuted_grade') %}
+            {% if tg %}<span class="badge badge-{{ 'passed' if tg >= 75 else 'failed' }}">{{ 'PASSED' if tg >= 75 else 'FAILED' }}</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+
+    <div style="margin-top:16px;display:flex;gap:10px;align-items:center;">
+      <button type="submit" class="btn btn-primary">💾 Save All Scores</button>
+      <span style="color:#888;font-size:.85rem;">Changes are saved to database and grades are recomputed automatically.</span>
+    </div>
+  </form>
+
+  {% else %}
+  <div class="alert alert-info">No students found in this class.</div>
+  {% endif %}
+
+  {% else %}
+  <div class="alert alert-info">Select a class and subject above to open the class record.</div>
+  {% endif %}
+</div>
+
+<!-- Edit item modal -->
+<div id="editModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;">
+  <div style="background:white;border-radius:12px;padding:28px;width:320px;box-shadow:0 8px 32px rgba(0,0,0,.2);">
+    <h3 style="margin-bottom:16px;">✏️ Edit Quiz Item</h3>
+    <form method="POST" action="/class_record/update_item">
+      <input type="hidden" name="item_id" id="edit_item_id">
+      <div class="form-group" style="margin-bottom:12px;">
+        <label>Title</label>
+        <input type="text" name="title" id="edit_title" required>
+      </div>
+      <div class="form-group" style="margin-bottom:18px;">
+        <label>Total Items</label>
+        <input type="number" name="total_items" id="edit_total" min="1" max="999" required>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button type="submit" class="btn btn-primary">💾 Save</button>
+        <button type="button" onclick="closeEdit()" class="btn btn-secondary">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+// quiz item data passed from server
+const quizItems = {
+  WW:   [{% for i in quiz_items.get('WW',[]) %}{id:{{ i['id'] }},total:{{ i['total_items'] }},pct:{{ settings.ww_pct if settings else 30 }}}{% if not loop.last %},{% endif %}{% endfor %}],
+  PT:   [{% for i in quiz_items.get('PT',[]) %}{id:{{ i['id'] }},total:{{ i['total_items'] }},pct:{{ settings.pt_pct if settings else 50 }}}{% if not loop.last %},{% endif %}{% endfor %}],
+  Exam: [{% for i in quiz_items.get('Exam',[]) %}{id:{{ i['id'] }},total:{{ i['total_items'] }},pct:{{ settings.exam_pct if settings else 20 }}}{% if not loop.last %},{% endif %}{% endfor %}]
+};
+
+const TRANSMUTATION = [
+  [100,100,100],[98.40,99.99,99],[96.80,98.39,98],[95.20,96.79,97],[93.60,95.19,96],
+  [92.00,93.59,95],[90.40,91.99,94],[88.80,90.39,93],[87.20,88.79,92],[85.60,87.19,91],
+  [84.00,85.59,90],[82.40,83.99,89],[80.80,82.39,88],[79.20,80.79,87],[77.60,79.19,86],
+  [76.00,77.59,85],[74.40,75.99,84],[72.80,74.39,83],[71.20,72.79,82],[69.60,71.19,81],
+  [68.00,69.59,80],[66.40,67.99,79],[64.80,66.39,78],[63.20,64.79,77],[61.60,63.19,76],
+  [60.00,61.59,75],[56.00,59.99,74],[52.00,55.99,73],[48.00,51.99,72],[44.00,47.99,71],
+  [40.00,43.99,70],[36.00,39.99,69],[32.00,35.99,68],[28.00,31.99,67],[24.00,27.99,66],
+  [20.00,23.99,65],[16.00,19.99,64],[12.00,15.99,63],[8.00,11.99,62],[4.00,7.99,61],
+  [0,3.99,60]
+];
+
+function transmute(v){
+  if(v===null||v===undefined) return null;
+  if(v===100) return 100;
+  for(const [lo,hi,g] of TRANSMUTATION){ if(v>=lo && v<=hi) return g; }
+  return 60;
+}
+
+function calcRow(sid){
+  let initial = 0; let hasAny=false;
+  for(const [cat,catItems] of Object.entries(quizItems)){
+    if(!catItems.length) continue;
+    let totalScore=0, totalItems=0, hasCat=false;
+    for(const item of catItems){
+      const inp=document.querySelector(`input[name="score_${item.id}_${sid}"]`);
+      if(!inp) continue;
+      const v=parseFloat(inp.value);
+      if(!isNaN(v)){ totalScore+=v; totalItems+=item.total; hasCat=true; }
+    }
+    if(hasCat){
+      const pct=catItems[0].pct;
+      const sub=totalScore/totalItems*100*(pct/100);
+      const subEl=document.getElementById(`sub_${cat}_${sid}`);
+      if(subEl) subEl.textContent=sub.toFixed(2);
+      initial+=sub; hasAny=true;
+    }
+  }
+  const igEl=document.getElementById(`ig_${sid}`);
+  const tgEl=document.getElementById(`tg_${sid}`);
+  const rmkEl=document.getElementById(`rmk_${sid}`);
+  if(hasAny && igEl){
+    const ig=parseFloat(initial.toFixed(2));
+    igEl.textContent=ig.toFixed(2);
+    const tg=transmute(ig);
+    if(tgEl){
+      tgEl.textContent=tg||'';
+      tgEl.style.background=tg?(tg>=75?'#d4edda':'#f8d7da'):'';
+    }
+    if(rmkEl && tg){
+      rmkEl.innerHTML=`<span class="badge badge-${tg>=75?'passed':'failed'}">${tg>=75?'PASSED':'FAILED'}</span>`;
+    }
+  }
+}
+
+function editItem(id,title,total){
+  document.getElementById('edit_item_id').value=id;
+  document.getElementById('edit_title').value=title;
+  document.getElementById('edit_total').value=total;
+  document.getElementById('editModal').style.display='flex';
+}
+function closeEdit(){ document.getElementById('editModal').style.display='none'; }
+</script>
+{% endblock %}

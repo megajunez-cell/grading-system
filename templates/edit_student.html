@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Edit Student{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-header">
+    <h1>✏️ Edit Student</h1>
+    <a href="/students" class="btn btn-secondary">← Back</a>
+  </div>
+  <div class="card" style="max-width:500px;">
+    <form method="POST">
+      <div class="form-group" style="margin-bottom:14px;">
+        <label>Last Name</label>
+        <input type="text" name="lastname" value="{{ student[2] }}" required>
+      </div>
+      <div class="form-group" style="margin-bottom:14px;">
+        <label>First Name</label>
+        <input type="text" name="firstname" value="{{ student[3] }}" required>
+      </div>
+      <div class="form-group" style="margin-bottom:14px;">
+        <label>Gender</label>
+        <select name="gender" required>
+          <option value="Male"   {% if student[4]=='Male'   %}selected{% endif %}>♂ Male</option>
+          <option value="Female" {% if student[4]=='Female' %}selected{% endif %}>♀ Female</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:20px;">
+        <label>Class</label>
+        <select name="class_id" required>
+          <option value="">-- Select Class --</option>
+          {% for c in classes %}
+          <option value="{{ c[0] }}" {% if c[0]==student[5] %}selected{% endif %}>{{ c[1] }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">💾 Save Changes</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

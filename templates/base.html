@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Grading System{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+{% if session.get('user_id') %}
+<header class="navbar">
+    <div class="brand">📚 Grading System</div>
+    <nav>
+        <a href="/dashboard"      {% if request.path=='/dashboard' %}class="active"{% endif %}>Dashboard</a>
+        <a href="/classes"        {% if '/classes' in request.path %}class="active"{% endif %}>Classes</a>
+        <a href="/students"       {% if '/students' in request.path %}class="active"{% endif %}>Students</a>
+        <a href="/attendance"     {% if request.path=='/attendance' %}class="active"{% endif %}>Attendance</a>
+        <a href="/class_record"   {% if '/class_record' in request.path or '/grades' in request.path %}class="active"{% endif %}>Class Record</a>
+        <a href="/grade_settings" {% if '/grade_settings' in request.path %}class="active"{% endif %}>⚙️ Grade %</a>
+        <a href="/reports"        {% if '/reports' in request.path %}class="active"{% endif %}>Reports</a>
+    </nav>
+    <div class="user-info">👤 <span>{{ session.username }}</span> &nbsp;|&nbsp;
+        <a href="/logout" style="color:#e74c3c;text-decoration:none;font-weight:600;">Logout</a>
+    </div>
+</header>
+{% endif %}
+{% block content %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Classes{% endblock %}
+{% block content %}
+<div class="page">
+    <div class="page-header">
+        <h1>🏫 Classes</h1>
+    </div>
+
+    {% if msg %}
+    <div class="alert alert-{{ msg_type or 'info' }}">{{ msg }}</div>
+    {% endif %}
+
+    <div class="card">
+        <h2>Add New Class</h2>
+        <form method="POST">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Class Name</label>
+                    <input type="text" name="class_name" placeholder="e.g. Grade 8 Honesty" required>
+                </div>
+                <div class="form-group">
+                    <label>School Year</label>
+                    <input type="text" name="school_year" placeholder="e.g. 2024-2025" required>
+                </div>
+                <div class="form-group">
+                    <label>&nbsp;</label>
+                    <button type="submit" class="btn btn-primary">➕ Add Class</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>All Classes ({{ classes|length }})</h2>
+        {% if classes %}
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Class Name</th>
+                    <th>School Year</th>
+                    <th>Students</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for c in classes %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td><strong>{{ c[1] }}</strong></td>
+                <td>{{ c[2] }}</td>
+                <td>{{ c[3] }}</td>
+                <td>
+                    <a href="/edit_class/{{ c[0] }}" class="btn btn-warning btn-sm">✏️ Edit</a>
+                    <a href="/delete_class/{{ c[0] }}"
+                       class="btn btn-danger btn-sm"
+                       onclick="return confirm('Delete class {{ c[1] }}?')">🗑️ Delete</a>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p style="color:#aaa;">No classes yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

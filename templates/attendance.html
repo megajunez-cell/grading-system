@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Attendance{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-header">
+    <h1>📋 Attendance</h1>
+    <a href="/attendance_records" class="btn btn-secondary">📂 View Records</a>
+  </div>
+  {% if msg %}<div class="alert alert-{{ msg_type }}">{{ msg }}</div>{% endif %}
+
+  <div class="card">
+    <h2>Select Class & Date</h2>
+    <form method="GET" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+      <div class="form-group">
+        <label>Class / Section</label>
+        <select name="class_id" onchange="this.form.submit()">
+          <option value="">-- Select Class --</option>
+          {% for c in classes %}<option value="{{ c[0] }}" {% if selected_class==c[0]|string %}selected{% endif %}>{{ c[1] }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" name="att_date" value="{{ att_date }}" onchange="this.form.submit()">
+      </div>
+      <div class="form-group">
+        <label>Session</label>
+        <select name="att_session" onchange="this.form.submit()" style="width:100px;">
+          <option value="AM" {% if att_session=='AM' %}selected{% endif %}>🌅 AM</option>
+          <option value="PM" {% if att_session=='PM' %}selected{% endif %}>🌇 PM</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Sort By</label>
+        <select name="sort" onchange="this.form.submit()" style="width:130px;">
+          <option value="lastname" {% if att_sort=='lastname' %}selected{% endif %}>Name (A–Z)</option>
+          <option value="gender"   {% if att_sort=='gender'   %}selected{% endif %}>Gender</option>
+        </select>
+      </div>
+    </form>
+  </div>
+
+  {% if students %}
+  {% set males   = students|selectattr('3','equalto','Male')  |list|length %}
+  {% set females = students|selectattr('3','equalto','Female')|list|length %}
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+      <h2 style="margin:0;">{{ att_session }} Session — {{ att_date }}</h2>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span style="background:#dbeafe;color:#1e40af;padding:3px 10px;border-radius:12px;font-size:.82rem;font-weight:600;">♂ Male: {{ males }}</span>
+        <span style="background:#fce7f3;color:#9d174d;padding:3px 10px;border-radius:12px;font-size:.82rem;font-weight:600;">♀ Female: {{ females }}</span>
+        {% if already_recorded %}
+        <div class="alert alert-warning" style="margin:0;padding:5px 12px;font-size:.82rem;">⚠️ Already recorded — submitting will update.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <form method="POST">
+      <input type="hidden" name="class_id"    value="{{ selected_class }}">
+      <input type="hidden" name="att_date"    value="{{ att_date }}">
+      <input type="hidden" name="att_session" value="{{ att_session }}">
+
+      <table>
+        <thead>
+          <tr><th>#</th><th>Student Name</th><th>Gender</th><th>Status</th><th>Remarks</th></tr>
+        </thead>
+        <tbody>
+        {% set prev_gender = namespace(val='') %}
+        {% for s in students %}
+        {% set cur = existing.get(s[0]|string, 'Present') %}
+        {% if att_sort=='gender' and s[3] != prev_gender.val %}
+        <tr>
+          <td colspan="5" style="background:{{ '#dbeafe' if s[3]=='Male' else '#fce7f3' }};padding:6px 14px;font-weight:700;font-size:.85rem;color:{{ '#1e40af' if s[3]=='Male' else '#9d174d' }};">
+            {{ '♂ Male Students' if s[3]=='Male' else '♀ Female Students' }}
+          </td>
+        </tr>
+        {% set prev_gender.val = s[3] %}
+        {% endif %}
+        <tr style="{% if s[3]=='Female' %}background:#fff9fc;{% endif %}">
+          <td>{{ loop.index }}</td>
+          <td><strong>{{ s[1] }}</strong>, {{ s[2] }}</td>
+          <td>
+            {% if s[3]=='Male' %}
+            <span style="color:#1e40af;font-weight:600;font-size:.82rem;">♂</span>
+            {% else %}
+            <span style="color:#9d174d;font-weight:600;font-size:.82rem;">♀</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="radio-group" id="rg_{{ s[0] }}">
+              {% for opt, col in [('Present','#27ae60'),('Absent','#e74c3c'),('Late','#f39c12'),('Excused','#2980b9')] %}
+              <label id="lbl_{{ s[0] }}_{{ opt }}"
+                style="{% if cur==opt %}background:{{ col }}22;border-color:{{ col }};color:{{ col }};font-weight:700;{% endif %}"
+                onclick="selectStatus({{ s[0] }},'{{ opt }}','{{ col }}')">
+                <input type="radio" name="status_{{ s[0] }}" value="{{ opt }}" {% if cur==opt %}checked{% endif %} style="display:none;">
+                {{ opt }}
+              </label>
+              {% endfor %}
+            </div>
+          </td>
+          <td><input type="text" name="remarks_{{ s[0] }}" value="{{ remarks.get(s[0]|string,'') }}"
+                     placeholder="optional" style="width:130px;font-size:.82rem;"></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+
+      <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="submit" class="btn btn-primary">💾 Save Attendance</button>
+        <button type="button" class="btn btn-success"  onclick="markAll('Present','#27ae60')">✅ All Present</button>
+        <button type="button" class="btn btn-danger"   onclick="markAll('Absent','#e74c3c')">❌ All Absent</button>
+        <button type="button" class="btn btn-warning"  onclick="markAll('Late','#f39c12')">⏰ All Late</button>
+      </div>
+    </form>
+  </div>
+  {% elif selected_class %}
+  <div class="alert alert-warning">No students in this class.</div>
+  {% endif %}
+</div>
+<script>
+const OPT_COLORS={'Present':'#27ae60','Absent':'#e74c3c','Late':'#f39c12','Excused':'#2980b9'};
+function selectStatus(sid,opt,col){
+  Object.keys(OPT_COLORS).forEach(o=>{
+    const lbl=document.getElementById(`lbl_${sid}_${o}`);
+    if(!lbl) return;
+    if(o===opt){ lbl.style.background=col+'22'; lbl.style.borderColor=col; lbl.style.color=col; lbl.style.fontWeight='700'; }
+    else { lbl.style.background=''; lbl.style.borderColor='#ddd'; lbl.style.color='#333'; lbl.style.fontWeight=''; }
+    lbl.querySelector('input').checked=(o===opt);
+  });
+}
+function markAll(opt,col){
+  document.querySelectorAll('[id^="rg_"]').forEach(rg=>{
+    selectStatus(rg.id.replace('rg_',''),opt,col);
+  });
+}
+</script>
+{% endblock %}

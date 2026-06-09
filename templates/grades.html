@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Grades{% endblock %}
+{% block content %}
+<div class="page">
+    <div class="page-header">
+        <h1>📊 Grades</h1>
+        <a href="/export_grades{% if selected_class %}?class_id={{ selected_class }}{% endif %}{% if selected_subject %}&subject={{ selected_subject }}{% endif %}" class="btn btn-success">⬇️ Export Excel</a>
+    </div>
+
+    {% if msg %}
+    <div class="alert alert-{{ msg_type or 'success' }}">{{ msg }}</div>
+    {% endif %}
+
+    <!-- Filters -->
+    <div class="card">
+        <form method="GET" style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;">
+            <div class="form-group">
+                <label>Class</label>
+                <select name="class_id" onchange="this.form.submit()">
+                    <option value="">-- Select Class --</option>
+                    {% for c in classes %}
+                    <option value="{{ c[0] }}" {% if selected_class == c[0]|string %}selected{% endif %}>{{ c[1] }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Subject</label>
+                <select name="subject" onchange="this.form.submit()">
+                    <option value="">-- Select Subject --</option>
+                    {% for sub in subjects %}
+                    <option value="{{ sub }}" {% if selected_subject == sub %}selected{% endif %}>{{ sub }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Grading Period</label>
+                <select name="period" onchange="this.form.submit()">
+                    {% for p in ['1st Quarter','2nd Quarter','3rd Quarter','4th Quarter'] %}
+                    <option value="{{ p }}" {% if selected_period == p %}selected{% endif %}>{{ p }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </form>
+    </div>
+
+    {% if students %}
+    <div class="card">
+        <h2>Enter Grades — {{ selected_period }}</h2>
+        <form method="POST">
+            <input type="hidden" name="class_id"  value="{{ selected_class }}">
+            <input type="hidden" name="subject"   value="{{ selected_subject }}">
+            <input type="hidden" name="period"    value="{{ selected_period }}">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Student</th>
+                        <th>Written Works (30%)</th>
+                        <th>Performance (50%)</th>
+                        <th>Quarterly Exam (20%)</th>
+                        <th>Final Grade</th>
+                        <th>Remarks</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for s in students %}
+                {% set g = grades.get(s[0], {}) %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td><strong>{{ s[1] }}</strong>, {{ s[2] }}</td>
+                    <td><input class="grade-input grade-part" type="number" name="written_{{ s[0] }}"
+                               min="0" max="100" step="0.01"
+                               value="{{ g.get('written','') }}"
+                               onchange="calcFinal({{ s[0] }})"></td>
+                    <td><input class="grade-input grade-part" type="number" name="performance_{{ s[0] }}"
+                               min="0" max="100" step="0.01"
+                               value="{{ g.get('performance','') }}"
+                               onchange="calcFinal({{ s[0] }})"></td>
+                    <td><input class="grade-input grade-part" type="number" name="exam_{{ s[0] }}"
+                               min="0" max="100" step="0.01"
+                               value="{{ g.get('exam','') }}"
+                               onchange="calcFinal({{ s[0] }})"></td>
+                    <td>
+                        <span id="final_{{ s[0] }}" class="grade-badge"
+                              style="{% set fg = g.get('final') %}{% if fg %}background:{{ '#d4edda' if fg|float >= 75 else '#f8d7da' }};color:{{ '#155724' if fg|float >= 75 else '#721c24' }}{% endif %}">
+                            {{ g.get('final', '—') }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge {% if g.get('final') %}{% if g.get('final')|float >= 75 %}badge-passed{% else %}badge-failed{% endif %}{% endif %}">
+                            {{ 'PASSED' if g.get('final') and g.get('final')|float >= 75 else ('FAILED' if g.get('final') else '—') }}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+
+            <div style="margin-top:18px;">
+                <button type="submit" class="btn btn-primary">💾 Save Grades</button>
+            </div>
+        </form>
+    </div>
+
+    {% elif selected_class and selected_subject %}
+    <div class="alert alert-warning">No students found in this class.</div>
+    {% elif not selected_class %}
+    <div class="alert alert-info">Select a class and subject to enter grades.</div>
+    {% endif %}
+
+    {% if selected_class %}
+    <!-- Subject management -->
+    <div class="card">
+        <h2>Manage Subjects</h2>
+        <form method="POST" action="/add_subject" style="display:flex;gap:12px;align-items:flex-end;">
+            <div class="form-group">
+                <label>New Subject</label>
+                <input type="text" name="subject_name" placeholder="e.g. Mathematics" required>
+            </div>
+            <button type="submit" class="btn btn-success">➕ Add Subject</button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function calcFinal(sid) {
+    const w = parseFloat(document.querySelector(`[name=written_${sid}]`).value) || 0;
+    const p = parseFloat(document.querySelector(`[name=performance_${sid}]`).value) || 0;
+    const e = parseFloat(document.querySelector(`[name=exam_${sid}]`).value) || 0;
+    const final = (w * 0.30 + p * 0.50 + e * 0.20).toFixed(2);
+    const el = document.getElementById(`final_${sid}`);
+    el.textContent = final;
+    el.style.background = final >= 75 ? '#d4edda' : '#f8d7da';
+    el.style.color = final >= 75 ? '#155724' : '#721c24';
+}
+</script>
+{% endblock %}

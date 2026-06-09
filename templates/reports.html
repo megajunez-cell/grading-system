@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-header">
+    <h1>📈 Reports</h1>
+    <a href="/export_report?class_id={{ selected_class }}&subject={{ selected_subject }}&period={{ selected_period }}" class="btn btn-success">⬇️ Export Excel</a>
+  </div>
+  <div class="card">
+    <form method="GET" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+      <div class="form-group">
+        <label>Class</label>
+        <select name="class_id" onchange="this.form.submit()">
+          <option value="">All Classes</option>
+          {% for c in classes %}<option value="{{ c[0] }}" {% if selected_class==c[0]|string %}selected{% endif %}>{{ c[1] }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Subject</label>
+        <select name="subject" onchange="this.form.submit()">
+          <option value="">All Subjects</option>
+          {% for s in subjects %}<option value="{{ s }}" {% if selected_subject==s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Period</label>
+        <select name="period" onchange="this.form.submit()">
+          <option value="">All Periods</option>
+          {% for p in ['1st Quarter','2nd Quarter','3rd Quarter','4th Quarter'] %}
+          <option value="{{ p }}" {% if selected_period==p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+        </select>
+      </div>
+    </form>
+  </div>
+
+  {% if grade_summary %}
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:20px;">
+    <div class="stat-card green"><div class="label">Passed</div><div class="value">{{ grade_summary.passed }}</div></div>
+    <div class="stat-card" style="border-color:#e74c3c;"><div class="label">Failed</div><div class="value" style="color:#e74c3c;">{{ grade_summary.failed }}</div></div>
+    <div class="stat-card orange"><div class="label">Class Average</div><div class="value">{{ grade_summary.avg }}</div></div>
+    <div class="stat-card purple"><div class="label">Highest</div><div class="value">{{ grade_summary.highest }}</div></div>
+  </div>
+  {% endif %}
+
+  {% if report_rows %}
+  <div class="card">
+    <h2>Grade Report</h2>
+    <table>
+      <thead><tr><th>#</th><th>Student</th><th>Class</th><th>Subject</th><th>Period</th><th>WW</th><th>PT</th><th>Exam</th><th>Initial</th><th>Transmuted</th><th>Remarks</th></tr></thead>
+      <tbody>
+      {% for r in report_rows %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td><strong>{{ r.lastname }}</strong>, {{ r.firstname }}</td>
+        <td>{{ r.class_name }}</td>
+        <td>{{ r.subject }}</td>
+        <td>{{ r.period }}</td>
+        <td>{{ "%.2f"|format(r.ww_total) if r.ww_total else '—' }}</td>
+        <td>{{ "%.2f"|format(r.pt_total) if r.pt_total else '—' }}</td>
+        <td>{{ "%.2f"|format(r.exam_total) if r.exam_total else '—' }}</td>
+        <td>{{ "%.2f"|format(r.initial_grade) if r.initial_grade else '—' }}</td>
+        <td>
+          {% if r.transmuted_grade %}
+          <span class="grade-badge" style="background:{{ '#d4edda' if r.transmuted_grade>=75 else '#f8d7da' }};color:{{ '#155724' if r.transmuted_grade>=75 else '#721c24' }};">
+            {{ r.transmuted_grade }}
+          </span>{% else %}—{% endif %}
+        </td>
+        <td><span class="badge {% if r.transmuted_grade %}{% if r.transmuted_grade>=75 %}badge-passed{% else %}badge-failed{% endif %}{% endif %}">
+          {{ 'PASSED' if r.transmuted_grade and r.transmuted_grade>=75 else ('FAILED' if r.transmuted_grade else '—') }}
+        </span></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif selected_class or selected_subject %}
+  <div class="alert alert-info">No grade data found for the selected filters.</div>
+  {% else %}
+  <div class="alert alert-info">Select filters above to view the report.</div>
+  {% endif %}
+
+  {% if att_summary %}
+  <div class="card">
+    <h2>Attendance Summary</h2>
+    <table>
+      <thead><tr><th>Student</th><th>Class</th><th>Present</th><th>Absent</th><th>Late</th><th>Excused</th><th>Total Days</th><th>Attendance %</th></tr></thead>
+      <tbody>
+      {% for a in att_summary %}
+      <tr>
+        <td><strong>{{ a.lastname }}</strong>, {{ a.firstname }}</td>
+        <td>{{ a.class_name }}</td>
+        <td><span class="badge badge-present">{{ a.present }}</span></td>
+        <td><span class="badge badge-absent">{{ a.absent }}</span></td>
+        <td><span class="badge badge-late">{{ a.late }}</span></td>
+        <td>{{ a.excused }}</td>
+        <td>{{ a.total }}</td>
+        <td>{% if a.total>0 %}{% set pct=(a.present/a.total*100)|round(1) %}
+          <span style="font-weight:700;color:{{ '#27ae60' if pct>=75 else '#e74c3c' }};">{{ pct }}%</span>
+        {% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

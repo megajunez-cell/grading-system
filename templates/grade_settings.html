@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Grade Settings{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page-header">
+    <h1>⚙️ Grade Percentage Settings</h1>
+  </div>
+  {% if msg %}<div class="alert alert-{{ msg_type }}">{{ msg }}</div>{% endif %}
+
+  <div class="card">
+    <h2>Select Class / Subject / Period</h2>
+    <form method="GET" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+      <div class="form-group">
+        <label>Class</label>
+        <select name="class_id" onchange="this.form.submit()">
+          <option value="">-- Class --</option>
+          {% for c in classes %}<option value="{{ c[0] }}" {% if selected_class==c[0]|string %}selected{% endif %}>{{ c[1] }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Subject</label>
+        <select name="subject" onchange="this.form.submit()">
+          <option value="">-- Subject --</option>
+          {% for s in subjects %}<option value="{{ s }}" {% if selected_subject==s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Period</label>
+        <select name="period" onchange="this.form.submit()">
+          {% for p in ['1st Quarter','2nd Quarter','3rd Quarter','4th Quarter'] %}
+          <option value="{{ p }}" {% if selected_period==p %}selected{% endif %}>{{ p }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </form>
+  </div>
+
+  {% if selected_class and selected_subject %}
+  <div class="card" style="max-width:520px;">
+    <h2>Set Percentages — {{ selected_subject }} / {{ selected_period }}</h2>
+    <p style="color:#666;font-size:.88rem;margin-bottom:16px;">
+      Percentages must total exactly <strong>100%</strong>. Changes will automatically recompute all grades for this class/subject/period.
+    </p>
+    <form method="POST">
+      <input type="hidden" name="class_id"  value="{{ selected_class }}">
+      <input type="hidden" name="subject"   value="{{ selected_subject }}">
+      <input type="hidden" name="period"    value="{{ selected_period }}">
+      <div class="form-grid" style="grid-template-columns:1fr 1fr 1fr;">
+        <div class="form-group">
+          <label>Written Works (%)</label>
+          <input type="number" name="ww_pct" id="ww_pct" min="0" max="100" step="1"
+                 value="{{ current_settings.ww_pct if current_settings else 30 }}" onchange="updateTotal()" required>
+        </div>
+        <div class="form-group">
+          <label>Performance Task (%)</label>
+          <input type="number" name="pt_pct" id="pt_pct" min="0" max="100" step="1"
+                 value="{{ current_settings.pt_pct if current_settings else 50 }}" onchange="updateTotal()" required>
+        </div>
+        <div class="form-group">
+          <label>Quarterly Exam (%)</label>
+          <input type="number" name="exam_pct" id="exam_pct" min="0" max="100" step="1"
+                 value="{{ current_settings.exam_pct if current_settings else 20 }}" onchange="updateTotal()" required>
+        </div>
+      </div>
+      <div id="total_display" style="margin:14px 0;font-weight:700;font-size:1rem;"></div>
+      <button type="submit" class="btn btn-primary">💾 Save Settings</button>
+    </form>
+
+    <div style="margin-top:20px;background:#f8f9fa;border-radius:8px;padding:14px;">
+      <strong>Formula:</strong><br>
+      <code style="font-size:.85rem;">
+        Initial Grade = (Σ WW scores ÷ Σ WW items × 100 × WW%) + (Σ PT scores ÷ Σ PT items × 100 × PT%) + (Σ Exam scores ÷ Σ Exam items × 100 × Exam%)<br>
+        Transmuted Grade = DepEd transmutation of Initial Grade
+      </code>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Add subject -->
+  <div class="card" style="max-width:400px;">
+    <h2>Add New Subject</h2>
+    <form method="POST" action="/add_subject" style="display:flex;gap:10px;">
+      <input type="text" name="subject_name" placeholder="e.g. Cookery" style="flex:1;" required>
+      <button type="submit" class="btn btn-success">➕ Add</button>
+    </form>
+  </div>
+</div>
+<script>
+function updateTotal(){
+  const ww=parseFloat(document.getElementById('ww_pct').value)||0;
+  const pt=parseFloat(document.getElementById('pt_pct').value)||0;
+  const ex=parseFloat(document.getElementById('exam_pct').value)||0;
+  const total=ww+pt+ex;
+  const el=document.getElementById('total_display');
+  el.textContent='Total: '+total.toFixed(1)+'%';
+  el.style.color=Math.abs(total-100)<0.01?'#27ae60':'#e74c3c';
+}
+updateTotal();
+</script>
+{% endblock %}

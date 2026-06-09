@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Error{% endblock %}
+{% block content %}
+<div class="page">
+    <div style="max-width:500px;margin:60px auto;text-align:center;">
+        <div style="font-size:3rem;margin-bottom:16px;">⚠️</div>
+        <h2 style="color:#e74c3c;margin-bottom:12px;">Oops!</h2>
+        <p style="color:#555;margin-bottom:24px;">{{ message }}</p>
+        <a href="{{ back_url }}" class="btn btn-primary">← Go Back</a>
+    </div>
+</div>
+{% endblock %}
